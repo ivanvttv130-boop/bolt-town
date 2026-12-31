@@ -1,0 +1,41 @@
+[
+  {
+    "id": "mabel",
+    "name": "Mabel Quick",
+    "personality": "Cheerful and chatty, waves before every race.",
+    "car_id": "comet_coupe",
+    "colour": "#d94343",
+    "skill": 0.4,
+    "condition": 55,
+    "parts": {}
+  },
+  {
+    "id": "otto",
+    "name": "Otto Spanner",
+    "personality": "Grumpy mechanic who brags about his tune-up.",
+    "car_id": "comet_coupe",
+    "colour": "#3b7dd8",
+    "skill": 0.6,
+    "condition": 85,
+    "parts": {
+      "carburettor": "carb_sport"
+    }
+  },
+  {
+    "id": "pip",
+    "name": "Pip Dash",
+    "personality": "Quiet, fast, always first at the strip.",
+    "car_id": "comet_coupe",
+    "colour": "#e6b830",
+    "skill": 0.8,
+    "condition": 100,
+    "parts": {
+      "carburettor": "carb_sport",
+      "intake_manifold": "intake_tunnel",
+      "tyre_fl": "tyre_street",
+      "tyre_fr": "tyre_street",
+      "tyre_rl": "tyre_street",
+      "tyre_rr": "tyre_street"
+    }
+  }
+]
