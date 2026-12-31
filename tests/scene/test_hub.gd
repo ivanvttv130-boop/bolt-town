@@ -92,3 +92,34 @@ func test_buttons_are_touch_sized():
 		for c in n.get_children():
 			stack.append(c)
 	assert_gte(checked, 6)
+
+func test_tiles_show_images_and_readable_labels():
+	var hub := _load_hub()
+	var expected := {
+		"GoGarage": ["tile_garage.jpg", "Garage", "Wrench, Dyno & Trophies"],
+		"GoStrip": ["tile_strip.jpg", "Drag Strip", "Test Pass & Rivals"],
+		"GoStore": ["tile_store.jpg", "Online Store", "New Parts (Next Day)"],
+		"GoNewspaper": ["tile_paper.jpg", "Morning Paper", "Used Cars & Haggling"],
+		"GoRepair": ["tile_repair.jpg", "Repair Bay", "Customer Jobs ($)"],
+		"Sleep": ["tile_sleep.jpg", "Sleep Until Morning", "Deliver Orders"],
+	}
+	for node_name in expected:
+		var b: Button = hub.find_child(node_name, true, false)
+		assert_not_null(b)
+		var img: TextureRect = b.get_node_or_null("TileImage")
+		var title: Label = b.get_node_or_null("LabelBar/Text/Title")
+		var sub: Label = b.get_node_or_null("LabelBar/Text/Subtitle")
+		assert_not_null(img, "%s should have an image" % node_name)
+		assert_not_null(title, "%s should have a title" % node_name)
+		assert_not_null(sub, "%s should have a subtitle" % node_name)
+		if img == null or title == null or sub == null:
+			continue
+		assert_not_null(img.texture)
+		if img.texture != null:
+			assert_eq(img.texture.resource_path, "res://assets/ui/hub/" + expected[node_name][0])
+		assert_eq(img.stretch_mode, TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+		assert_eq(img.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_eq(title.text, expected[node_name][1])
+		assert_eq(sub.text, expected[node_name][2])
+		assert_gte(title.get_theme_font_size("font_size"), 40)
+		assert_gt(b.pressed.get_connections().size(), 0)

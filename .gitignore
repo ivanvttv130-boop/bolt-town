@@ -2,3 +2,5 @@
 web-export/
 .superpowers/
 *.import
+
+!assets/ui/hub/*.import
