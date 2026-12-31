@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PartDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/logic/parts/part_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "carb_stock"
+display_name = "Stock Single-Barrel Carb"
+kind = "carburettor"
+hp_mult = 1
+grip = 1
+weight_kg = 4
+price = 120
+rare = false
+sold_in_store = true
+fastener_count = 4
+connection_ids = PackedStringArray("fuel_hose", "throttle_linkage")
+blocked_by_kinds = PackedStringArray()

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CarDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/logic/parts/car_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "comet_coupe"
+display_name = "Comet Coupe"
+base_hp = 110
+mass_kg = 1200
+gear_ratios = PackedFloat32Array(2.9, 1.9, 1.3, 1)
+final_drive = 3.5
+tyre_radius_m = 0.33
+redline_rpm = 6200
+shift_light_rpm = 5700
+stock_parts = { "carburettor": "carb_stock", "intake_manifold": "intake_stock", "tyre_fl": "tyre_stock", "tyre_fr": "tyre_stock", "tyre_rl": "tyre_stock", "tyre_rr": "tyre_stock", "body": "fixed_body", "engine_block": "fixed_engine_block", "heads": "fixed_heads", "ignition_wires": "fixed_ignition_wires", "headers": "fixed_headers", "clutch": "fixed_clutch", "gearbox": "fixed_gearbox", "differential": "fixed_differential", "rear_suspension": "fixed_rear_suspension", "bumpers": "fixed_bumpers" }

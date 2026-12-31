@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PartDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/logic/parts/part_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "tyre_street"
+display_name = "Street Radial Tyre"
+kind = "tyre"
+hp_mult = 1
+grip = 0.95
+weight_kg = 9
+price = 60
+rare = false
+sold_in_store = true
+fastener_count = 4
+connection_ids = PackedStringArray()
+blocked_by_kinds = PackedStringArray()

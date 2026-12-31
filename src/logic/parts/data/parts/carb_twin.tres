@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PartDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/logic/parts/part_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "carb_twin"
+display_name = "Twin-Choke Trophy Carb"
+kind = "carburettor"
+hp_mult = 1.15
+grip = 1
+weight_kg = 5
+price = 0
+rare = true
+sold_in_store = false
+fastener_count = 4
+connection_ids = PackedStringArray("fuel_hose", "throttle_linkage")
+blocked_by_kinds = PackedStringArray()

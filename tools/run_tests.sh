@@ -9,7 +9,7 @@ fi
 
 EXTRA_ARGS=()
 if [ "$#" -gt 0 ] && [ -n "$1" ]; then
-  EXTRA_ARGS+=("-gtest=$1")
+  EXTRA_ARGS+=("-gselect=$1")
 fi
 
 "$GODOT_BIN" --headless --path "$PROJECT_DIR" -s addons/gut/gut_cmdln.gd -gexit "${EXTRA_ARGS[@]}"

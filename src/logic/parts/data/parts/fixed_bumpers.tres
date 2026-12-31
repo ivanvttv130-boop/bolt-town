@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PartDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/logic/parts/part_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "fixed_bumpers"
+display_name = "Bumpers"
+kind = "fixed"
+hp_mult = 1
+grip = 1
+weight_kg = 0
+price = 0
+rare = false
+sold_in_store = false
+fastener_count = 0
+connection_ids = PackedStringArray()
+blocked_by_kinds = PackedStringArray()
