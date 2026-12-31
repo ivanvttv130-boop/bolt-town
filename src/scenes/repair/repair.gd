@@ -76,6 +76,15 @@ func _build_ui() -> void:
 	cancel_btn.pressed.connect(func(): Game.go_to("hub"))
 	_work_bar.add_child(cancel_btn)
 
+	var money := Label.new()
+	money.name = "RepairMoney"
+	money.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	money.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	money.add_theme_color_override("font_color", Color("#ffd166"))
+	money.add_theme_color_override("font_outline_color", Color("#211a17"))
+	money.add_theme_constant_override("outline_size", 6)
+	_work_bar.add_child(money)
+
 	var finish_btn := Button.new()
 	finish_btn.name = "FinishJob"
 	finish_btn.text = "Finish Job & Collect Pay"
@@ -85,12 +94,28 @@ func _build_ui() -> void:
 
 func _layout_work_bar() -> void:
 	var s := get_viewport().get_visible_rect().size
-	_work_bar.position = Vector2(8, 8)
-	_work_bar.size = Vector2(minf(s.x - 16.0, 760.0), 64.0)
+	var w := minf(s.x - 16.0, 760.0)
+	_work_bar.position = Vector2((s.x - w) * 0.5, 8)
+	_work_bar.size = Vector2(w, 64)
+	_work_bar.add_theme_constant_override("separation", 6)
 	for child in _work_bar.get_children():
 		(child as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var finish := _work_bar.get_node("FinishJob") as Button
+	var cancel := _work_bar.get_child(0) as Button
+	cancel.text = "Leave" if s.x < 560.0 else "Leave Bay"
 	finish.text = "Finish & Pay" if s.x < 400.0 else ("Finish & Get Paid" if s.x < 560.0 else "Finish Job & Collect Pay")
+	(_work_bar.get_node("RepairMoney") as Label).text = "$%d" % (Game.state.money if Game.state != null else 0)
+	if s.x < 400.0:
+		finish.text = "Finish & Pay"
+	for b in [cancel, finish]:
+		b.set_meta("no_wrap", true)
+		b.autowrap_mode = TextServer.AUTOWRAP_OFF
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var theme_res: Theme = load(ResponsiveUI.THEME_PATH)
+			var st := theme_res.get_stylebox(state, "Button").duplicate() as StyleBox
+			st.content_margin_left = 6
+			st.content_margin_right = 6
+			b.add_theme_stylebox_override(state, st)
 
 func _refresh() -> void:
 	if Game.state == null:
@@ -109,6 +134,7 @@ func accept_job() -> void:
 
 	_set_offer_visible(false)
 	_work_bar.visible = true
+	_layout_work_bar()
 
 	if _garage_host != null:
 		_garage_host.queue_free()
