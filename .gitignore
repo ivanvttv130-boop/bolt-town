@@ -7,3 +7,4 @@ web-export/
 
 !assets/cars/*/*.glb.import
 !assets/cars/*/*.blend.import
+*.blend1

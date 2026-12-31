@@ -7,9 +7,15 @@ var portrait: bool = false
 func toggle() -> void:
 	mode = "driver" if mode == "chase" else "chase"
 
+var _view_car: CarVisual = null
+
 func update_for_car(car_visual: CarVisual) -> void:
+	if is_instance_valid(_view_car) and _view_car != car_visual:
+		_view_car.set_driver_view(false)
+	_view_car = car_visual
 	if car_visual == null:
 		return
+	car_visual.set_driver_view(mode == "driver")
 	far = 650.0
 	if mode == "driver":
 		global_transform = car_visual.driver_camera_transform()

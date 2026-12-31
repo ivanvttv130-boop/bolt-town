@@ -10,6 +10,9 @@ var _conn_nodes: Dictionary = {}
 var _cam_driver: Node3D = null
 var _bolt_meshes: Dictionary = {}
 var _conn_meshes: Dictionary = {}
+var _driver_view: bool = false
+var _driver_saved: Array[Dictionary] = []
+static var _driver_shader: Shader = null
 
 static func load_car(p_car_id: String, catalog: PartCatalog) -> CarVisual:
 	var glb_path := "res://assets/cars/%s/%s.glb" % [p_car_id, p_car_id]
@@ -263,6 +266,13 @@ func _is_body_paint(m: Material) -> bool:
 	return n == "body_paint" or n.begins_with("body_paint.") or n.begins_with("body_paint_")
 
 func set_body_colour(c: Color) -> void:
+	var was_driver := _driver_view
+	set_driver_view(false)
+	_apply_body_colour(c)
+	if was_driver:
+		set_driver_view(true)
+
+func _apply_body_colour(c: Color) -> void:
 	var all_nodes: Array[Node] = []
 	_collect_all(_root, all_nodes)
 	for n in all_nodes:
@@ -281,3 +291,89 @@ func set_body_colour(c: Color) -> void:
 						var dup := active.duplicate() as BaseMaterial3D
 						dup.albedo_color = c
 						mi.set_surface_override_material(surface, dup)
+
+# Closed cartoon cabins hide the road from the driver's seat. Remove only the
+# player's cabin from the driver view, leaving the hood and engine visible.
+func set_driver_view(enabled: bool) -> void:
+	if enabled == _driver_view:
+		return
+	if not enabled:
+		for saved in _driver_saved:
+			var mi: MeshInstance3D = saved["mesh"]
+			if saved["surface"] == -1:
+				mi.material_override = saved["override"]
+			else:
+				mi.set_surface_override_material(saved["surface"], saved["override"])
+		_driver_saved.clear()
+		_driver_view = false
+		return
+	if not is_inside_tree() or not (car_id in ["pippin_pup", "comet_coupe"]):
+		return
+	var body := part_node("body")
+	if body == null:
+		return
+	var nodes: Array[Node] = []
+	_collect_all(body, nodes)
+	var has_opaque_glass := false
+	for n in nodes:
+		if n is MeshInstance3D and n.mesh != null:
+			for s in range(n.mesh.get_surface_count()):
+				var m: Material = n.get_active_material(s)
+				if m != null and m.resource_name == "glass_dark":
+					has_opaque_glass = true
+	if not has_opaque_glass:
+		return
+	if _driver_shader == null:
+		_driver_shader = Shader.new()
+		_driver_shader.code = """shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 albedo : source_color = vec4(1.0);
+uniform float metallic = 0.0;
+uniform float roughness = 0.5;
+uniform vec3 emission_color : source_color = vec3(0.0);
+uniform float emission_energy = 0.0;
+uniform float cutoff;
+uniform bool hide_glass = false;
+uniform mat4 to_car;
+varying vec3 car_pos;
+void vertex() {
+	car_pos = (to_car * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	if (hide_glass || (car_pos.y > cutoff && car_pos.z > -0.65)) {
+		discard;
+	}
+	ALBEDO = albedo.rgb;
+	METALLIC = metallic;
+	ROUGHNESS = roughness;
+	EMISSION = emission_color * emission_energy;
+}
+"""
+	var eye := global_transform.affine_inverse() * driver_camera_transform().origin
+	for n in nodes:
+		if not (n is MeshInstance3D) or n.mesh == null:
+			continue
+		var mi: MeshInstance3D = n
+		var to_car: Transform3D = _root.global_transform.affine_inverse() * mi.global_transform
+		for s in range(mi.mesh.get_surface_count()):
+			var src := mi.get_active_material(s) as BaseMaterial3D
+			if src == null:
+				continue
+			var m := ShaderMaterial.new()
+			m.shader = _driver_shader
+			m.set_shader_parameter("albedo", src.albedo_color)
+			m.set_shader_parameter("metallic", src.metallic)
+			m.set_shader_parameter("roughness", src.roughness)
+			m.set_shader_parameter("emission_color", src.emission)
+			m.set_shader_parameter("emission_energy", src.emission_energy_multiplier if src.emission_enabled else 0.0)
+			m.set_shader_parameter("cutoff", eye.y - 0.32)
+			m.set_shader_parameter("hide_glass", src.resource_name == "glass_dark")
+			m.set_shader_parameter("to_car", Projection(to_car))
+			if mi.material_override != null:
+				_driver_saved.append({"mesh": mi, "surface": -1, "override": mi.material_override})
+				mi.material_override = m
+				break
+			else:
+				_driver_saved.append({"mesh": mi, "surface": s, "override": mi.get_surface_override_material(s)})
+				mi.set_surface_override_material(s, m)
+	_driver_view = true

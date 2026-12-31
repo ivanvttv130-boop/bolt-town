@@ -139,3 +139,34 @@ func test_touch_controls_present_and_sized():
 		assert_not_null(btn, "Strip missing button %s" % btn_name)
 		assert_gte(btn.custom_minimum_size.x, 64.0)
 		assert_gte(btn.custom_minimum_size.y, 64.0)
+
+func test_driver_view_clears_cabin_for_both_cars_and_restores_exterior():
+	for id in ["pippin_pup", "comet_coupe"]:
+		var owned := OwnedCar.create(id, CarAssembly.stock(Game.catalog, id))
+		Game.state.cars.clear()
+		Game.state.cars.append(owned)
+		Game.state.active_car_uid = owned.uid
+		var s := _load_strip()
+		var cv: CarVisual = s._player_visual
+		var body := cv.part_node("body") as MeshInstance3D
+		var before: Array = []
+		for i in range(body.mesh.get_surface_count()):
+			before.append(body.get_active_material(i))
+		s.toggle_camera()
+		assert_true(s._cam.global_transform.is_equal_approx(cv.driver_camera_transform()))
+		for i in range(body.mesh.get_surface_count()):
+			assert_true(body.get_active_material(i) is ShaderMaterial, id + " driver view should clear the cabin")
+		s.toggle_camera()
+		for i in range(body.mesh.get_surface_count()):
+			assert_eq(body.get_active_material(i), before[i], id + " exterior restored")
+		s.toggle_camera()
+		cv.set_body_colour(Color.GREEN)
+		s.toggle_camera()
+		var found := false
+		for i in range(body.mesh.get_surface_count()):
+			var m := body.get_active_material(i) as BaseMaterial3D
+			assert_not_null(m)
+			if m != null and m.resource_name == "body_paint":
+				found = true
+				assert_eq(m.albedo_color, Color.GREEN)
+		assert_true(found)
