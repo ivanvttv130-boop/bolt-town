@@ -12,6 +12,8 @@ var _status_lbl: Label
 func _ready() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	_build_ui()
+	get_viewport().size_changed.connect(_layout_work_bar)
+	_layout_work_bar()
 	_refresh()
 
 func _build_ui() -> void:
@@ -20,25 +22,20 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(bg)
 
-	_offer_panel = VBoxContainer.new()
-	_offer_panel.position = Vector2(60, 40)
-	_offer_panel.size = Vector2(1160, 620)
+	_offer_panel = ResponsiveUI.page_scroll(self)
 	_offer_panel.add_theme_constant_override("separation", 16)
-	add_child(_offer_panel)
 
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 12)
-	_offer_panel.add_child(top)
+	var top := ResponsiveUI.responsive_row(_offer_panel, 12, 900.0)
 
 	var back := Button.new()
 	back.text = "Back to Town"
-	back.custom_minimum_size = Vector2(140, 48)
+	back.custom_minimum_size = Vector2(140, 64)
 	back.pressed.connect(func(): Game.go_to("hub"))
 	top.add_child(back)
 
 	var title := Label.new()
 	title.text = "REPAIR BAY — Customer Jobs"
-	title.add_theme_font_size_override("font_size", 26)
+	ResponsiveUI.title(title, 36)
 	title.add_theme_color_override("font_color", Color("#7bed9f"))
 	top.add_child(title)
 
@@ -50,7 +47,7 @@ func _build_ui() -> void:
 	var accept_btn := Button.new()
 	accept_btn.name = "AcceptJob"
 	accept_btn.text = "Accept Job & Roll Car Into Bay"
-	accept_btn.custom_minimum_size = Vector2(300, 56)
+	accept_btn.custom_minimum_size = Vector2(140, 64)
 	accept_btn.pressed.connect(accept_job)
 	_offer_panel.add_child(accept_btn)
 
@@ -65,24 +62,35 @@ func _build_ui() -> void:
 	add_child(overlay_layer)
 
 	_work_bar = HBoxContainer.new()
-	_work_bar.position = Vector2(12, 10)
-	_work_bar.size = Vector2(700, 52)
+	_work_bar.position = Vector2(8, 8)
+	_work_bar.size = Vector2(700, 64)
 	_work_bar.add_theme_constant_override("separation", 10)
 	_work_bar.visible = false
 	overlay_layer.add_child(_work_bar)
 
 	var cancel_btn := Button.new()
 	cancel_btn.text = "Leave Bay"
-	cancel_btn.custom_minimum_size = Vector2(120, 48)
+	cancel_btn.set_meta("no_wrap", true)
+	cancel_btn.autowrap_mode = TextServer.AUTOWRAP_OFF
+	cancel_btn.custom_minimum_size = Vector2(100, 64)
 	cancel_btn.pressed.connect(func(): Game.go_to("hub"))
 	_work_bar.add_child(cancel_btn)
 
 	var finish_btn := Button.new()
 	finish_btn.name = "FinishJob"
 	finish_btn.text = "Finish Job & Collect Pay"
-	finish_btn.custom_minimum_size = Vector2(220, 48)
+	finish_btn.custom_minimum_size = Vector2(120, 64)
 	finish_btn.pressed.connect(func(): finish_job())
 	_work_bar.add_child(finish_btn)
+
+func _layout_work_bar() -> void:
+	var s := get_viewport().get_visible_rect().size
+	_work_bar.position = Vector2(8, 8)
+	_work_bar.size = Vector2(minf(s.x - 16.0, 760.0), 64.0)
+	for child in _work_bar.get_children():
+		(child as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var finish := _work_bar.get_node("FinishJob") as Button
+	finish.text = "Finish & Pay" if s.x < 400.0 else ("Finish & Get Paid" if s.x < 560.0 else "Finish Job & Collect Pay")
 
 func _refresh() -> void:
 	if Game.state == null:
@@ -99,7 +107,7 @@ func accept_job() -> void:
 	_job_start_hour = Game.state.clock.hour
 	Game.state.current_job = current_job
 
-	_offer_panel.visible = false
+	_set_offer_visible(false)
 	_work_bar.visible = true
 
 	if _garage_host != null:
@@ -132,7 +140,7 @@ func finish_job() -> Dictionary:
 		_garage_host.queue_free()
 		_garage_host = null
 	_work_bar.visible = false
-	_offer_panel.visible = true
+	_set_offer_visible(true)
 	_status_lbl.text = "Job complete! Earned $%d%s. Reputation: %d/10." % [
 		int(res.pay),
 		" + $%d tip" % int(res.tip) if int(res.tip) > 0 else "",
@@ -140,3 +148,15 @@ func finish_job() -> Dictionary:
 	]
 	_refresh()
 	return res
+
+func _set_offer_visible(show_offer: bool) -> void:
+	_offer_panel.visible = show_offer
+	var parent := _offer_panel.get_parent()
+	while parent != null and parent != self:
+		if parent is ScrollContainer:
+			(parent as ScrollContainer).visible = show_offer
+			break
+		parent = parent.get_parent()
+	var bg := get_child(0)
+	if bg is ColorRect:
+		(bg as ColorRect).visible = show_offer

@@ -17,17 +17,7 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(bg)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 28)
-	margin.add_theme_constant_override("margin_right", 28)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	add_child(margin)
-
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	margin.add_child(v)
+	var v := ResponsiveUI.page_scroll(self)
 
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
@@ -35,35 +25,37 @@ func _build_ui() -> void:
 
 	var back := Button.new()
 	back.text = "Back to Town"
-	back.custom_minimum_size = Vector2(140, 48)
+	back.autowrap_mode = TextServer.AUTOWRAP_OFF
+	back.set_meta("no_wrap", true)
+	back.custom_minimum_size = Vector2(140, 64)
 	back.pressed.connect(func(): Game.go_to("hub"))
 	top.add_child(back)
 
 	var title := Label.new()
 	title.text = "THE BOLT TOWN GAZETTE — Used Cars"
-	title.add_theme_font_size_override("font_size", 26)
+	ResponsiveUI.title(title, 36)
 	title.add_theme_color_override("font_color", Color("#f5e6c8"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
+	v.add_child(title)
 
 	_money_lbl = Label.new()
 	_money_lbl.add_theme_font_size_override("font_size", 22)
 	_money_lbl.add_theme_color_override("font_color", Color("#ffd166"))
+	_money_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_money_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_money_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_money_lbl)
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(scroll)
-
-	_ads_box = VBoxContainer.new()
-	_ads_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ads_box.add_theme_constant_override("separation", 12)
-	scroll.add_child(_ads_box)
 
 	_status_lbl = Label.new()
 	_status_lbl.add_theme_font_size_override("font_size", 18)
 	_status_lbl.add_theme_color_override("font_color", Color("#ffd166"))
 	v.add_child(_status_lbl)
+
+	_ads_box = VBoxContainer.new()
+	_ads_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ads_box.add_theme_constant_override("separation", 12)
+	v.add_child(_ads_box)
+
 
 func current_ads() -> Array[Dictionary]:
 	if Game.state == null:
@@ -108,7 +100,7 @@ func _refresh() -> void:
 		panel.add_theme_stylebox_override("panel", st)
 		_ads_box.add_child(panel)
 
-		var row := HBoxContainer.new()
+		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		panel.add_child(row)
 
@@ -122,26 +114,48 @@ func _refresh() -> void:
 		lbl.add_theme_font_size_override("font_size", 18)
 		row.add_child(lbl)
 
+		var actions := HFlowContainer.new()
+		actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_theme_constant_override("h_separation", 10)
+		actions.add_theme_constant_override("v_separation", 10)
+		row.add_child(actions)
+
 		var inspect_btn := Button.new()
 		inspect_btn.text = "Inspect"
-		inspect_btn.custom_minimum_size = Vector2(100, 48)
+		inspect_btn.custom_minimum_size = Vector2(100, 64)
 		inspect_btn.pressed.connect(func():
 			var info := Game.state.newspaper.inspect(ad_id)
 			_status_lbl.text = "Inspection (%s): Condition ~%d%%, Asking $%d." % [str(info.seller), int(round(float(info.condition))), int(info.asking_price)]
 		)
-		row.add_child(inspect_btn)
+		actions.add_child(inspect_btn)
 
 		var offer_box := SpinBox.new()
 		offer_box.min_value = 50
 		offer_box.max_value = asking
 		offer_box.value = maxi(50, int(round(asking * 0.85)))
-		offer_box.custom_minimum_size = Vector2(100, 48)
+		offer_box.custom_minimum_size = Vector2(110, 64)
 		offer_box.editable = not sold
-		row.add_child(offer_box)
+		var offer_row := HBoxContainer.new()
+		actions.add_child(offer_row)
+		var minus := Button.new()
+		minus.text = "−"
+		minus.accessibility_name = "Lower offer by $10"
+		minus.custom_minimum_size = Vector2(64, 64)
+		minus.disabled = sold
+		minus.pressed.connect(func(): offer_box.value -= 10)
+		var plus := Button.new()
+		plus.text = "+"
+		plus.accessibility_name = "Raise offer by $10"
+		plus.custom_minimum_size = Vector2(64, 64)
+		plus.disabled = sold
+		plus.pressed.connect(func(): offer_box.value += 10)
+		offer_row.add_child(minus)
+		offer_row.add_child(offer_box)
+		offer_row.add_child(plus)
 
 		var haggle_btn := Button.new()
 		haggle_btn.text = "Haggle"
-		haggle_btn.custom_minimum_size = Vector2(100, 48)
+		haggle_btn.custom_minimum_size = Vector2(100, 64)
 		haggle_btn.disabled = sold
 		haggle_btn.pressed.connect(func():
 			var h := Game.state.newspaper.haggle(ad_id, int(offer_box.value))
@@ -156,11 +170,11 @@ func _refresh() -> void:
 					_status_lbl.text = "%s laughed off $%d. Try closer to $%d." % [str(ad.seller), int(offer_box.value), asking]
 			_refresh()
 		)
-		row.add_child(haggle_btn)
+		actions.add_child(haggle_btn)
 
 		var buy_btn := Button.new()
 		buy_btn.text = "Sold" if sold else "Buy ($%d)" % active_price
-		buy_btn.custom_minimum_size = Vector2(130, 48)
+		buy_btn.custom_minimum_size = Vector2(130, 64)
 		buy_btn.disabled = sold or Game.state.money < active_price
 		buy_btn.pressed.connect(func(): buy_ad(ad_id, active_price))
-		row.add_child(buy_btn)
+		actions.add_child(buy_btn)

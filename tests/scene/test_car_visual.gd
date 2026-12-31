@@ -6,10 +6,37 @@ func before_each():
 	catalog = PartCatalog.load_default()
 
 func test_placeholder_used_when_no_glb():
-	var cv := CarVisual.load_car("pippin_pup", catalog)
+	var missing := CarVisual.load_car("car_without_custom_model", catalog)
+	add_child_autofree(missing)
+	assert_eq(str(missing.get_child(0).name), "car_car_without_custom_model")
+	var placeholder := PlaceholderCarBuilder.build("pippin_pup", catalog)
+	add_child_autofree(placeholder)
+	assert_eq(str(placeholder.name), "car_pippin_pup")
+
+	for id in ["pippin_pup", "comet_coupe"]:
+		var path: String = "res://assets/cars/%s/%s.glb" % [id, id]
+		var cv := CarVisual.load_car(id, catalog)
+		add_child_autofree(cv)
+		if ResourceLoader.exists(path):
+			assert_eq(cv.get_child(0).scene_file_path, path, "%s should load its imported model" % id)
+		else:
+			assert_eq(str(cv.get_child(0).name), "car_%s" % id)
+
+func test_imported_surface_material_can_be_recoloured():
+	var raw := Node3D.new()
+	var mi := MeshInstance3D.new()
+	mi.name = "part_body"
+	mi.mesh = BoxMesh.new()
+	var paint := StandardMaterial3D.new()
+	paint.resource_name = "body_paint"
+	paint.albedo_color = Color.RED
+	mi.set_surface_override_material(0, paint)
+	raw.add_child(mi)
+	var cv := CarVisual.from_node(raw, catalog)
 	add_child_autofree(cv)
-	assert_gt(cv.get_child_count(), 0)
-	assert_eq(cv.get_child(0).name, "car_pippin_pup")
+	cv.set_body_colour(Color.BLUE)
+	assert_eq((mi.get_active_material(0) as StandardMaterial3D).albedo_color, Color.BLUE)
+	assert_eq(paint.albedo_color, Color.RED)
 
 func test_every_slot_has_a_part_node():
 	for car_id in ["pippin_pup", "comet_coupe"]:

@@ -121,5 +121,5 @@ func test_tiles_show_images_and_readable_labels():
 		assert_eq(img.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 		assert_eq(title.text, expected[node_name][1])
 		assert_eq(sub.text, expected[node_name][2])
-		assert_gte(title.get_theme_font_size("font_size"), 40)
+		assert_gte(title.get_theme_font_size("font_size"), 34)
 		assert_gt(b.pressed.get_connections().size(), 0)

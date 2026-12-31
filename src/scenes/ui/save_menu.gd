@@ -9,7 +9,7 @@ var _import_panel: VBoxContainer
 var _js_callback = null
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(460, 360)
+	custom_minimum_size = Vector2(300, 0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#1d232e")
 	style.border_color = Color("#f0a830")
@@ -18,25 +18,22 @@ func _ready() -> void:
 	style.set_content_margin_all(16)
 	add_theme_stylebox_override("panel", style)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
-	add_child(vbox)
+	var vbox := ResponsiveUI.dialog_box(self, 560.0)
 
 	var title := Label.new()
 	title.text = "Save & Settings"
-	title.add_theme_font_size_override("font_size", 24)
+	ResponsiveUI.title(title, 36)
+	title.add_theme_color_override("font_color", Color("#ffd166"))
 	vbox.add_child(title)
 
 	_hints_check = CheckButton.new()
 	_hints_check.text = "Garage Bolt Hints"
-	_hints_check.custom_minimum_size = Vector2(200, 48)
+	_hints_check.custom_minimum_size = Vector2(120, 64)
 	_hints_check.button_pressed = Game.state.hints_enabled if Game.state != null else true
 	_hints_check.toggled.connect(_on_hints_toggled)
 	vbox.add_child(_hints_check)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	vbox.add_child(row)
+	var row := ResponsiveUI.responsive_row(vbox, 8, 500.0)
 
 	var save_btn := _make_btn("Save Now", _on_save_now)
 	var exp_btn := _make_btn("Export Save", _on_export)
@@ -55,7 +52,7 @@ func _ready() -> void:
 	_import_panel.add_child(hint_lbl)
 
 	_paste_box = TextEdit.new()
-	_paste_box.custom_minimum_size = Vector2(400, 100)
+	_paste_box.custom_minimum_size = Vector2(200, 120)
 	_import_panel.add_child(_paste_box)
 
 	var apply_btn := _make_btn("Apply Import", _on_apply_paste_import)
@@ -77,7 +74,8 @@ func _ready() -> void:
 func _make_btn(label: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = label
-	b.custom_minimum_size = Vector2(120, 48)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(120, 64)
 	b.pressed.connect(cb)
 	return b
 

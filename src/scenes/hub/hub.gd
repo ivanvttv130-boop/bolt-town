@@ -5,6 +5,10 @@ var _warning_lbl: Label
 var _toast_lbl: Label
 var _save_menu: Control
 var _tiles: Array[Button] = []
+var _page: VBoxContainer
+var _grid: GridContainer
+var _top: BoxContainer
+var _title: Label
 
 func _ready() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
@@ -23,35 +27,26 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(bg)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 28)
-	margin.add_theme_constant_override("margin_right", 28)
-	margin.add_theme_constant_override("margin_top", 22)
-	margin.add_theme_constant_override("margin_bottom", 22)
-	add_child(margin)
-
-	var root_v := VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 18)
-	margin.add_child(root_v)
+	var root_v := ResponsiveUI.page_scroll(self)
+	_page = root_v
 
 	# Top bar
-	var top := HBoxContainer.new()
+	var top := ResponsiveUI.responsive_row(root_v, 12, 300.0)
+	_top = top
 	top.add_theme_constant_override("separation", 16)
-	root_v.add_child(top)
 
 	var title := Label.new()
+	_title = title
 	title.text = "BOLT TOWN"
-	title.add_theme_font_size_override("font_size", 36)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ResponsiveUI.title(title, 36)
 	title.add_theme_color_override("font_color", Color("#ffd166"))
 	top.add_child(title)
 
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(spacer)
-
 	var save_btn := _make_nav_button("SaveMenuBtn", "Save / Settings", Color("#4a5568"), _on_open_save_menu)
-	save_btn.custom_minimum_size = Vector2(160, 52)
+	save_btn.custom_minimum_size = Vector2(176, 64)
+	save_btn.autowrap_mode = TextServer.AUTOWRAP_OFF
+	save_btn.set_meta("no_wrap", true)
 	save_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	save_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(save_btn)
@@ -61,7 +56,7 @@ func _build_ui() -> void:
 	var sstyle := StyleBoxFlat.new()
 	sstyle.bg_color = Color("#243042")
 	sstyle.set_corner_radius_all(8)
-	sstyle.set_content_margin_all(14)
+	sstyle.set_content_margin_all(9)
 	status_panel.add_theme_stylebox_override("panel", sstyle)
 	root_v.add_child(status_panel)
 
@@ -78,6 +73,7 @@ func _build_ui() -> void:
 
 	# Main destination grid
 	var grid := GridContainer.new()
+	_grid = grid
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 18)
 	grid.add_theme_constant_override("v_separation", 18)
@@ -113,7 +109,7 @@ func _make_nav_button(node_name: String, label: String, col: Color, cb: Callable
 	var b := Button.new()
 	b.name = node_name
 	b.text = label
-	b.custom_minimum_size = Vector2(180, 96)
+	b.custom_minimum_size = Vector2(120, 64)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 20)
@@ -214,18 +210,59 @@ func _add_tile_art(b: Button, label: String, col: Color, texture_path: String) -
 	b.button_up.connect(func(): img.modulate = Color.WHITE)
 
 func _update_tile_fonts() -> void:
-	var portrait := get_viewport_rect().size.y > get_viewport_rect().size.x
-	for b in _tiles:
-		var title: Label = b.get_node("LabelBar/Text/Title")
-		var sub: Label = b.get_node("LabelBar/Text/Subtitle")
-		title.add_theme_font_size_override("font_size", 46 if portrait else 40)
-		sub.add_theme_font_size_override("font_size", 30 if portrait else 22)
-		var bar: PanelContainer = b.get_node("LabelBar")
+	if _grid == null:
+		return
+	var s := get_viewport().get_visible_rect().size
+	var narrow := s.x < 760.0
+	var cols := 3
+	if s.x < 300.0:
+		cols = 1
+	elif narrow:
+		cols = 2
+	elif s.x < 1000.0:
+		cols = 2 if s.y > s.x else 3
+	_grid.columns = cols
+	var save := find_child("SaveMenuBtn", true, false) as Button
+	if save != null:
+		save.custom_minimum_size.x = 176.0 if s.x >= 440.0 else 112.0
+		save.text = "Save / Settings" if s.x >= 440.0 else "Settings"
+		save.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var gap := 10 if narrow else 16
+	_grid.add_theme_constant_override("h_separation", gap)
+	_grid.add_theme_constant_override("v_separation", gap)
+	var rows := ceili(6.0 / float(cols))
+	var margin := 12.0 if narrow else 24.0
+	var tile_w := (s.x - margin * 2.0 - float(gap * (cols - 1))) / float(cols)
+	for tile in _tiles:
+		var min_h := 150.0
+		if narrow:
+			min_h = clampf((s.y - 275.0) / float(rows), 210.0, 310.0)
+		elif s.y < 560.0:
+			min_h = 220.0
+		tile.custom_minimum_size = Vector2(100, min_h)
+		var title: Label = tile.get_node("LabelBar/Text/Title")
+		var sub: Label = tile.get_node("LabelBar/Text/Subtitle")
+		var title_size := 36 if tile_w < 230.0 else (38 if tile_w < 350.0 else 40)
+		var font := title.get_theme_font("font")
+		var longest_ok := false
+		while title_size > 24 and not longest_ok:
+			longest_ok = true
+			for word in title.text.split(" "):
+				if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > tile_w - 30.0:
+					longest_ok = false
+					title_size -= 1
+					break
+		title.add_theme_font_size_override("font_size", title_size)
+		sub.add_theme_font_size_override("font_size", 18 if narrow else 20)
+		var bar: PanelContainer = tile.get_node("LabelBar")
 		var st: StyleBoxFlat = bar.get_theme_stylebox("panel")
-		st.content_margin_top = 12 if portrait else 4
-		st.content_margin_bottom = 12 if portrait else 4
-		var box: VBoxContainer = b.get_node("LabelBar/Text")
-		box.add_theme_constant_override("separation", 4 if portrait else 0)
+		st.content_margin_top = 6
+		st.content_margin_bottom = 6
+		st.content_margin_left = 6
+		st.content_margin_right = 6
+		var box: VBoxContainer = tile.get_node("LabelBar/Text")
+		box.add_theme_constant_override("separation", 2)
+	_refresh()
 
 
 func _refresh() -> void:
@@ -235,16 +272,22 @@ func _refresh() -> void:
 	var car := s.active_car()
 	var car_name := car.nickname if car != null else "None"
 	var pending_count := s.store.pending.size()
-	_status_lbl.text = "%s (Day %d)  %s   |   $%d   |   Rep: %d/10   |   Car: %s   |   Trophies: %d   |   Deliveries: %d" % [
-		s.clock.day_name(),
-		s.clock.day,
-		s.clock.formatted_time(),
-		s.money,
-		s.reputation,
-		car_name,
-		s.ladder.trophies.size(),
-		pending_count,
-	]
+	if ResponsiveUI.is_narrow(self):
+		_status_lbl.text = "%s, Day %d  •  %s  •  $%d\n%s  •  Rep %d/10\nTrophies: %d  •  Deliveries: %d" % [
+			s.clock.day_name(), s.clock.day, s.clock.formatted_time(), s.money,
+			car_name, s.reputation, s.ladder.trophies.size(), pending_count
+		]
+	else:
+		_status_lbl.text = "%s (Day %d)  %s   |   $%d   |   Rep: %d/10   |   Car: %s   |   Trophies: %d   |   Deliveries: %d" % [
+			s.clock.day_name(),
+			s.clock.day,
+			s.clock.formatted_time(),
+			s.money,
+			s.reputation,
+			car_name,
+			s.ladder.trophies.size(),
+			pending_count,
+		]
 	if Game.last_save_warning != "":
 		_warning_lbl.text = Game.last_save_warning
 		_warning_lbl.visible = true

@@ -17,17 +17,7 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(bg)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 28)
-	margin.add_theme_constant_override("margin_right", 28)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	add_child(margin)
-
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	margin.add_child(v)
+	var v := ResponsiveUI.page_scroll(self)
 
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
@@ -35,35 +25,41 @@ func _build_ui() -> void:
 
 	var back := Button.new()
 	back.text = "Back to Town"
-	back.custom_minimum_size = Vector2(140, 48)
+	back.autowrap_mode = TextServer.AUTOWRAP_OFF
+	back.set_meta("no_wrap", true)
+	back.custom_minimum_size = Vector2(140, 64)
 	back.pressed.connect(func(): Game.go_to("hub"))
 	top.add_child(back)
 
 	var title := Label.new()
-	title.text = "BOLT-NET RETRO PARTS TERMINAL (Next-Morning Delivery)"
-	title.add_theme_font_size_override("font_size", 24)
+	title.text = "Bolt-Net Parts Store"
+	ResponsiveUI.title(title, 36)
 	title.add_theme_color_override("font_color", Color("#7bed9f"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
+	v.add_child(title)
 
 	_money_lbl = Label.new()
 	_money_lbl.add_theme_font_size_override("font_size", 22)
 	_money_lbl.add_theme_color_override("font_color", Color("#ffd166"))
+	_money_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_money_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_money_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_money_lbl)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(scroll)
-
-	_list_box = VBoxContainer.new()
-	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list_box.add_theme_constant_override("separation", 10)
-	scroll.add_child(_list_box)
+	var delivery := Label.new()
+	delivery.text = "New parts arrive the next morning."
+	v.add_child(delivery)
 
 	_status_lbl = Label.new()
 	_status_lbl.add_theme_font_size_override("font_size", 18)
 	_status_lbl.add_theme_color_override("font_color", Color("#ffd166"))
 	v.add_child(_status_lbl)
+
+	_list_box = VBoxContainer.new()
+	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list_box.add_theme_constant_override("separation", 12)
+	v.add_child(_list_box)
+
 
 func listed_part_ids() -> Array[String]:
 	var ids: Array[String] = []
@@ -108,9 +104,7 @@ func _refresh() -> void:
 		panel.add_theme_stylebox_override("panel", st)
 		_list_box.add_child(panel)
 
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		panel.add_child(row)
+		var row := ResponsiveUI.responsive_row(panel, 12, 1000.0)
 
 		var info := Label.new()
 		var stat_str := "HP x%.2f" % p.hp_mult if p.kind != "tyre" else "Grip %.2f" % p.grip
@@ -122,7 +116,7 @@ func _refresh() -> void:
 		var pid := p.id
 		var btn := Button.new()
 		btn.text = "Buy ($%d)" % p.price
-		btn.custom_minimum_size = Vector2(140, 48)
+		btn.custom_minimum_size = Vector2(140, 64)
 		btn.disabled = Game.state.money < p.price
 		btn.pressed.connect(func(): press_buy(pid))
 		row.add_child(btn)

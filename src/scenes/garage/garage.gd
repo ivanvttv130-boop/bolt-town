@@ -41,6 +41,7 @@ func set_customer_assembly(a: CarAssembly) -> void:
 			_back_btn.visible = false
 		if _car_picker != null:
 			_car_picker.visible = false
+		_layout_ui()
 
 func _active_assembly() -> CarAssembly:
 	if customer_assembly != null:
@@ -49,34 +50,33 @@ func _active_assembly() -> CarAssembly:
 		return null
 	return Game.state.active_car().assembly
 
+var _ui_root: Control
+var _top_panel: PanelContainer
+var _top_row: BoxContainer
+var _top_tools: HBoxContainer
+var _left_panel: PanelContainer
+var _right_panel: PanelContainer
+var _bottom: PanelContainer
+var _tabs: HBoxContainer
+var _tab_buttons: Array[Button] = []
+var _mobile_tab: int = 0
+
 func _setup_3d_scene() -> void:
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#242b38")
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("#d8e2f0")
-	e.ambient_light_energy = 0.75
-	env.environment = e
-	add_child(env)
-
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, 35, 0)
-	sun.light_energy = 1.2
-	add_child(sun)
-
-	var floor_mesh := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(18, 18)
-	floor_mesh.mesh = pm
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color("#363d4a")
-	floor_mesh.material_override = fmat
-	add_child(floor_mesh)
-
+	SceneDecor.garage(self)
 	_cam = GarageCamera.new()
 	add_child(_cam)
 	_cam.make_current()
+
+var _layout_signature: Vector4 = Vector4.ZERO
+
+func _process(_delta: float) -> void:
+	if _top_panel != null and _bottom != null:
+		var vs := get_viewport().get_visible_rect().size
+		var sig := Vector4(_top_panel.get_combined_minimum_size().y, _bottom.get_combined_minimum_size().y, vs.x, vs.y)
+		if sig != _layout_signature:
+			_layout_signature = sig
+			_queue_layout()
+	SceneDecor.update_garage_walls(self, _cam)
 
 func _load_current_car() -> void:
 	if car_visual != null:
@@ -93,51 +93,64 @@ func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(root)
+	_ui_root = Control.new()
+	_ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_ui_root)
 
-	# Top bar
-	var top_bar := HBoxContainer.new()
-	top_bar.position = Vector2(12, 10)
-	top_bar.size = Vector2(1256, 52)
-	top_bar.add_theme_constant_override("separation", 10)
-	root.add_child(top_bar)
+	_top_panel = PanelContainer.new()
+	_top_panel.add_theme_stylebox_override("panel", ResponsiveUI.panel_style(Color("#241c1ae8")))
+	_ui_root.add_child(_top_panel)
+	var top_v := VBoxContainer.new()
+	top_v.add_theme_constant_override("separation", 4)
+	_top_panel.add_child(top_v)
+
+	_top_row = BoxContainer.new()
+	_top_row.vertical = false
+	_top_row.add_theme_constant_override("separation", 8)
+	top_v.add_child(_top_row)
 
 	_back_btn = _make_btn("Back to Town", _on_back_pressed)
-	top_bar.add_child(_back_btn)
+	_back_btn.set_meta("no_wrap", true)
+	_back_btn.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_top_row.add_child(_back_btn)
 
 	_header_lbl = Label.new()
 	_header_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_header_lbl.add_theme_font_size_override("font_size", 18)
-	top_bar.add_child(_header_lbl)
+	_header_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_header_lbl.add_theme_color_override("font_color", Color("#ffd166"))
+	_top_row.add_child(_header_lbl)
 
 	_car_picker = OptionButton.new()
-	_car_picker.custom_minimum_size = Vector2(170, 48)
+	_car_picker.custom_minimum_size = Vector2(150, 64)
 	_car_picker.item_selected.connect(_on_car_picker_selected)
-	top_bar.add_child(_car_picker)
+	_top_row.add_child(_car_picker)
+
+	_top_tools = HBoxContainer.new()
+	_top_tools.add_theme_constant_override("separation", 8)
 
 	_jack_btn = _make_btn("Jack: DOWN", toggle_jack)
-	top_bar.add_child(_jack_btn)
-
+	_top_tools.add_child(_jack_btn)
 	_hint_btn = _make_btn("Hints: ON", _on_toggle_hints)
-	top_bar.add_child(_hint_btn)
+	_top_tools.add_child(_hint_btn)
+	for tool_btn in [_jack_btn, _hint_btn]:
+		(tool_btn as Button).set_meta("no_wrap", true)
+		(tool_btn as Button).autowrap_mode = TextServer.AUTOWRAP_OFF
+	_top_row.add_child(_top_tools)
+
+	var lp_st := ResponsiveUI.panel_style(Color("#241c1aed"))
+	lp_st.set_content_margin_all(8)
 
 	# Left panel: slot selector + bolt/hose controls
-	var left_panel := PanelContainer.new()
-	left_panel.position = Vector2(12, 72)
-	left_panel.custom_minimum_size = Vector2(275, 540)
-	var lp_st := StyleBoxFlat.new()
-	lp_st.bg_color = Color("#18202cdd")
-	lp_st.set_corner_radius_all(8)
-	lp_st.set_content_margin_all(10)
-	left_panel.add_theme_stylebox_override("panel", lp_st)
-	root.add_child(left_panel)
-
+	_left_panel = PanelContainer.new()
+	_left_panel.add_theme_stylebox_override("panel", lp_st)
+	_ui_root.add_child(_left_panel)
+	var left_scroll := ResponsiveUI.vertical_scroll()
+	_left_panel.add_child(left_scroll)
 	var left_v := VBoxContainer.new()
-	left_v.add_theme_constant_override("separation", 6)
-	left_panel.add_child(left_v)
+	left_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_v.add_theme_constant_override("separation", 8)
+	left_scroll.add_child(left_v)
 
 	var slot_lbl := Label.new()
 	slot_lbl.text = "Select Part Slot:"
@@ -145,39 +158,37 @@ func _build_ui() -> void:
 
 	var slot_grid := GridContainer.new()
 	slot_grid.columns = 2
+	slot_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slot_grid.add_theme_constant_override("h_separation", 6)
 	slot_grid.add_theme_constant_override("v_separation", 6)
 	left_v.add_child(slot_grid)
 
 	for slot in PartCatalog.REMOVABLE_SLOTS:
-		var sb := _make_btn(slot.replace("_", " ").capitalize(), func(): select_slot(slot))
-		sb.custom_minimum_size = Vector2(118, 42)
+		var short_names := {"tyre_fl": "Front Left Tyre", "tyre_fr": "Front Right Tyre", "tyre_rl": "Rear Left Tyre", "tyre_rr": "Rear Right Tyre"}
+		var sb := _make_btn(short_names.get(slot, slot.replace("_", " ").capitalize()), func(): select_slot(slot))
+		sb.custom_minimum_size = Vector2(64, 64)
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slot_grid.add_child(sb)
+
+	# Keep the selected part's controls close to the top of the drawer.
+	_bolts_box = VBoxContainer.new()
+	_bolts_box.add_theme_constant_override("separation", 6)
+	_bolts_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_v.add_child(_bolts_box)
 
 	var lift_btn := _make_btn("Lift Part to Bench", lift_selected)
 	left_v.add_child(lift_btn)
 
-	var scroll_bolts := ScrollContainer.new()
-	scroll_bolts.custom_minimum_size = Vector2(250, 260)
-	scroll_bolts.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_v.add_child(scroll_bolts)
-
-	_bolts_box = VBoxContainer.new()
-	_bolts_box.add_theme_constant_override("separation", 5)
-	_bolts_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll_bolts.add_child(_bolts_box)
-
 	# Right panel: dyno, bench/inventory, manual, trophies
-	var right_panel := PanelContainer.new()
-	right_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	right_panel.position = Vector2(968, 72)
-	right_panel.custom_minimum_size = Vector2(300, 620)
-	right_panel.add_theme_stylebox_override("panel", lp_st)
-	root.add_child(right_panel)
-
+	_right_panel = PanelContainer.new()
+	_right_panel.add_theme_stylebox_override("panel", lp_st)
+	_ui_root.add_child(_right_panel)
+	var right_scroll := ResponsiveUI.vertical_scroll()
+	_right_panel.add_child(right_scroll)
 	var right_v := VBoxContainer.new()
+	right_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_v.add_theme_constant_override("separation", 8)
-	right_panel.add_child(right_v)
+	right_scroll.add_child(right_v)
 
 	var dyno_btn := _make_btn("Run Dyno", func(): run_dyno())
 	right_v.add_child(dyno_btn)
@@ -189,14 +200,10 @@ func _build_ui() -> void:
 	bench_lbl.text = "Workbench & Matching Inventory:"
 	right_v.add_child(bench_lbl)
 
-	var scroll_bench := ScrollContainer.new()
-	scroll_bench.custom_minimum_size = Vector2(276, 175)
-	right_v.add_child(scroll_bench)
-
 	_bench_box = VBoxContainer.new()
-	_bench_box.add_theme_constant_override("separation", 5)
+	_bench_box.add_theme_constant_override("separation", 6)
 	_bench_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll_bench.add_child(_bench_box)
+	right_v.add_child(_bench_box)
 
 	_manual_panel = ManualPanel.new()
 	right_v.add_child(_manual_panel)
@@ -205,27 +212,160 @@ func _build_ui() -> void:
 	_trophy_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right_v.add_child(_trophy_lbl)
 
+	_tabs = HBoxContainer.new()
+	_tabs.add_theme_constant_override("separation", 6)
+	_ui_root.add_child(_tabs)
+	var names := ["Parts", "Bench", "View Car"]
+	for i in range(3):
+		var idx := i
+		var tab := _make_btn(names[i], func(): _set_mobile_tab(idx))
+		tab.custom_minimum_size = Vector2(64, 64)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.toggle_mode = true
+		_tabs.add_child(tab)
+		_tab_buttons.append(tab)
+
 	# Bottom status & hint bar
+	_bottom = PanelContainer.new()
+	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bs := ResponsiveUI.panel_style(Color("#241c1ae8"))
+	bs.set_content_margin_all(8)
+	_bottom.add_theme_stylebox_override("panel", bs)
+	_ui_root.add_child(_bottom)
 	var bot := VBoxContainer.new()
-	bot.position = Vector2(296, 624)
-	bot.size = Vector2(660, 86)
-	root.add_child(bot)
+	bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bot.add_theme_constant_override("separation", 2)
+	_bottom.add_child(bot)
 
 	_hint_lbl = Label.new()
+	_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint_lbl.add_theme_color_override("font_color", Color("#ffd166"))
-	_hint_lbl.add_theme_font_size_override("font_size", 16)
 	bot.add_child(_hint_lbl)
 
 	_msg_lbl = Label.new()
 	_msg_lbl.add_theme_color_override("font_color", Color("#a8e6cf"))
-	_msg_lbl.add_theme_font_size_override("font_size", 16)
 	_msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_msg_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bot.add_child(_msg_lbl)
+
+	get_viewport().size_changed.connect(_layout_ui)
+	_layout_ui()
+	_layout_ui.call_deferred()
+
+func _set_mobile_tab(idx: int) -> void:
+	_mobile_tab = idx
+	_layout_ui()
+
+func _move(c: Control, parent: Control, index: int = -1) -> void:
+	if c.get_parent() != parent:
+		c.get_parent().remove_child(c)
+		parent.add_child(c)
+	if index >= 0 and c.get_index() != index:
+		parent.move_child(c, index)
+
+var _laying_out: bool = false
+var _layout_queued: bool = false
+
+func _queue_layout() -> void:
+	if not _layout_queued:
+		_layout_queued = true
+		_run_queued_layout.call_deferred()
+
+func _run_queued_layout() -> void:
+	_layout_queued = false
+	_layout_ui()
+
+func _layout_ui() -> void:
+	if _laying_out or _ui_root == null or not is_inside_tree():
+		return
+	_laying_out = true
+	var s := get_viewport().get_visible_rect().size
+	var narrow := s.x < 1000.0 and (s.y > s.x or s.x < 700.0)
+	var portrait := s.y > s.x
+	var compact := portrait or s.x < 1000.0 or s.y < 560.0
+	var m := 8.0 if compact else 12.0
+	var y := m
+	if customer_assembly != null:
+		y += 80.0
+
+	var top_v := _top_panel.get_child(0) as VBoxContainer
+	if compact:
+		if portrait or s.x < 700.0:
+			_move(_header_lbl, top_v, 1)
+		else:
+			_move(_header_lbl, _top_row, 1)
+		var left_v := _left_panel.get_child(0).get_child(0) as VBoxContainer
+		if _top_tools.get_parent() != left_v:
+			_move(_top_tools, left_v)
+			left_v.move_child(_top_tools, left_v.get_child_count() - 1)
+	else:
+		_move(_header_lbl, _top_row, 1)
+		if _top_tools.get_parent() != _top_row:
+			_move(_top_tools, _top_row)
+			_top_row.move_child(_top_tools, _top_row.get_child_count() - 1)
+
+	_back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
+	_car_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
+	_jack_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
+	_hint_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
+
+	_top_panel.position = Vector2(m, y)
+	_top_panel.size = Vector2(s.x - m * 2.0, _top_panel.get_combined_minimum_size().y)
+	var top_end := y + _top_panel.get_combined_minimum_size().y
+
+	_tabs.visible = compact
+	for i in range(_tab_buttons.size()):
+		_tab_buttons[i].set_pressed_no_signal(i == _mobile_tab)
+
+	if not compact:
+		_left_panel.visible = true
+		_right_panel.visible = true
+		var side_w := clampf(s.x * 0.26, 300.0, 380.0)
+		ResponsiveUI.place(_left_panel, m, top_end + m, side_w, s.y - top_end - m * 2.0)
+		ResponsiveUI.place(_right_panel, s.x - m - side_w, top_end + m, side_w, s.y - top_end - m * 2.0)
+		var bw := s.x - (side_w + m * 2.0) * 2.0
+		_bottom.size = Vector2(bw, _bottom.get_combined_minimum_size().y)
+		_bottom.position = Vector2(side_w + m * 2.0, s.y - m - _bottom.get_combined_minimum_size().y)
+		if _cam != null:
+			_cam.set_framing(1.0, 0.0)
+	else:
+		_left_panel.visible = _mobile_tab == 0
+		_right_panel.visible = _mobile_tab == 1
+		if portrait or s.x < 600.0:
+			# Put the two compact tool buttons beside each other in the drawer tabs area.
+			var drawer := _left_panel if _mobile_tab == 0 else _right_panel
+			var available := s.y - top_end - m
+			var drawer_h := clampf(available * 0.43, 180.0, 400.0)
+			var tabs_y := s.y - m - 64.0
+			if _mobile_tab != 2:
+				tabs_y = s.y - m - drawer_h - 64.0 - 4.0
+				ResponsiveUI.place(drawer, m, tabs_y + 68.0, s.x - m * 2.0, drawer_h)
+			ResponsiveUI.place(_tabs, m, tabs_y, s.x - m * 2.0, 64.0)
+			_bottom.size = Vector2(s.x - m * 2.0, _bottom.get_combined_minimum_size().y)
+			var bh := _bottom.get_combined_minimum_size().y
+			_bottom.position = Vector2(m, tabs_y - bh - 6.0)
+			if _cam != null:
+				var center := (top_end + _bottom.position.y) * 0.5
+				var shift := 0.5 - center / s.y
+				_cam.set_framing(1.65 if portrait else 1.25, shift)
+		else:
+			# Landscape phones: a single drawer on the left leaves the car visible.
+			var dw := minf(420.0, s.x * 0.48)
+			ResponsiveUI.place(_tabs, m, top_end + 4.0, dw, 64.0)
+			var drawer2 := _left_panel if _mobile_tab == 0 else _right_panel
+			if _mobile_tab != 2:
+				ResponsiveUI.place(drawer2, m, top_end + 72.0, dw, s.y - top_end - 72.0 - m)
+			_bottom.size = Vector2(s.x - dw - m * 3.0, _bottom.get_combined_minimum_size().y)
+			_bottom.position = Vector2(dw + m * 2.0, s.y - m - _bottom.get_combined_minimum_size().y)
+			if _cam != null:
+				_cam.set_framing(1.0, 0.0)
+	_laying_out = false
 
 func _make_btn(txt: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = txt
-	b.custom_minimum_size = Vector2(110, 44)
+	b.custom_minimum_size = Vector2(64, 64)
 	b.pressed.connect(cb)
 	return b
 
@@ -464,6 +604,12 @@ func _refresh_ui() -> void:
 	if _trophy_lbl != null:
 		_trophy_lbl.text = trophy_text()
 
+	if _msg_lbl != null:
+		_msg_lbl.visible = _msg_lbl.text != ""
+	if _hint_lbl != null:
+		_hint_lbl.visible = _hint_lbl.text != ""
+	if _bottom != null:
+		_bottom.visible = _msg_lbl.text != "" or _hint_lbl.text != ""
 	_rebuild_bolts_ui(a)
 	_rebuild_bench_ui(a)
 
@@ -496,7 +642,7 @@ func _rebuild_bolts_ui(a: CarAssembly) -> void:
 	var ip: InstalledPart = a.slots.get(selected_slot, null)
 	if ip == null:
 		var lbl := Label.new()
-		lbl.text = "(%s slot is empty — fit a part from the right panel)" % selected_slot.replace("_", " ")
+		lbl.text = "(%s slot is empty — fit a part from Workbench)" % selected_slot.replace("_", " ")
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_bolts_box.add_child(lbl)
 		return
@@ -508,14 +654,14 @@ func _rebuild_bolts_ui(a: CarAssembly) -> void:
 	if customer_assembly == null and ip.condition < 99.5:
 		var rcost := WearModel.repair_cost(ip)
 		var rbtn := _make_btn("Repair Part ($%d)" % rcost, func(): repair_part(ip.uid))
-		rbtn.custom_minimum_size = Vector2(220, 38)
+		rbtn.custom_minimum_size = Vector2(64, 64)
 		_bolts_box.add_child(rbtn)
 
 	for i in range(ip.fasteners_tight.size()):
 		var tight: bool = ip.fasteners_tight[i]
 		var idx := i
 		var b := _make_btn("Bolt %d: %s" % [i + 1, "TIGHT" if tight else "LOOSE"], func(): tap_bolt(selected_slot, idx))
-		b.custom_minimum_size = Vector2(220, 38)
+		b.custom_minimum_size = Vector2(64, 64)
 		_bolts_box.add_child(b)
 
 	if def != null:
@@ -523,7 +669,7 @@ func _rebuild_bolts_ui(a: CarAssembly) -> void:
 			var made: bool = bool(ip.connections_made.get(cid, false))
 			var c_id: String = cid
 			var cb := _make_btn("%s: %s" % [cid.replace("_", " ").capitalize(), "CONNECTED" if made else "OPEN"], func(): tap_connection(selected_slot, c_id))
-			cb.custom_minimum_size = Vector2(220, 38)
+			cb.custom_minimum_size = Vector2(64, 64)
 			_bolts_box.add_child(cb)
 
 func _rebuild_bench_ui(a: CarAssembly) -> void:
@@ -539,7 +685,7 @@ func _rebuild_bench_ui(a: CarAssembly) -> void:
 		var uid := ip.uid
 		var btn := _make_btn("Fit " + lbl if fits else lbl, func(): fit_part(uid, selected_slot))
 		btn.disabled = not fits or a.slots.get(selected_slot, null) != null
-		btn.custom_minimum_size = Vector2(250, 40)
+		btn.custom_minimum_size = Vector2(64, 64)
 		_bench_box.add_child(btn)
 		shown += 1
 
@@ -551,7 +697,7 @@ func _rebuild_bench_ui(a: CarAssembly) -> void:
 			var uid := ip.uid
 			var btn := _make_btn("Fit [Inv] %s (%d%%)" % [def.display_name if def != null else ip.part_id, int(round(ip.condition))], func(): fit_part(uid, selected_slot))
 			btn.disabled = a.slots.get(selected_slot, null) != null
-			btn.custom_minimum_size = Vector2(250, 40)
+			btn.custom_minimum_size = Vector2(64, 64)
 			_bench_box.add_child(btn)
 			shown += 1
 

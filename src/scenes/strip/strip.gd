@@ -4,6 +4,7 @@ var sim: QuarterMileSim = null
 var rival_sim: QuarterMileSim = null
 var active_rival_id: String = ""
 var last_message: String = ""
+var _layout_phase: String = ""
 var _phase: String = "select" # "select", "staging", "racing", "finished"
 var _throttle_held: bool = false
 var _rival_run_result: RunResult = null
@@ -21,6 +22,7 @@ var _hud_lbl: Label
 var _tach_bar: ProgressBar
 var _shift_light_lbl: Label
 var _msg_lbl: Label
+var _buttons_row: HBoxContainer
 var _launch_btn: Button
 
 func _ready() -> void:
@@ -34,67 +36,17 @@ func _ready() -> void:
 	_spawn_player_car()
 	_show_select()
 
+var _ui_root: Control
+var _top_panel: PanelContainer
+var _top_row: BoxContainer
+var _back_btn: Button
+var _cam_btn: Button
+var _dash_panel: PanelContainer
+var _throttle_btn: Button
+var _shift_btn: Button
+
 func _setup_3d_track() -> void:
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#6bb5f2")
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("#ffffff")
-	e.ambient_light_energy = 0.7
-	env.environment = e
-	add_child(env)
-
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42, 28, 0)
-	sun.light_energy = 1.3
-	add_child(sun)
-
-	# Grass ground
-	var grass := MeshInstance3D.new()
-	var gm := PlaneMesh.new()
-	gm.size = Vector2(90, 560)
-	grass.mesh = gm
-	grass.position = Vector3(0.0, -0.02, -220.0)
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color("#4a8f4d")
-	grass.material_override = gmat
-	add_child(grass)
-
-	# Asphalt strip
-	var road := MeshInstance3D.new()
-	var rm := PlaneMesh.new()
-	rm.size = Vector2(12.0, 520.0)
-	road.mesh = rm
-	road.position = Vector3(0.0, 0.0, -220.0)
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color("#2f333b")
-	road.material_override = rmat
-	add_child(road)
-
-	# Centre dashed line & distance markers
-	var lmat := StandardMaterial3D.new()
-	lmat.albedo_color = Color("#f5f6fa")
-	for m in range(0, 440, 20):
-		var dash := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.18, 0.02, 8.0)
-		dash.mesh = bm
-		dash.position = Vector3(0.0, 0.01, -float(m))
-		dash.material_override = lmat
-		add_child(dash)
-
-	# Finish gantry at 402.336 m
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color("#e84118")
-	var arch := MeshInstance3D.new()
-	var am := BoxMesh.new()
-	am.size = Vector3(13.0, 0.8, 0.6)
-	arch.mesh = am
-	arch.position = Vector3(0.0, 4.5, -402.336)
-	arch.material_override = fmat
-	add_child(arch)
-
+	SceneDecor.strip(self, null)
 	_cam = StripCamera.new()
 	add_child(_cam)
 	_cam.make_current()
@@ -131,46 +83,64 @@ func _build_ui() -> void:
 	add_child(layer)
 
 	var root := Control.new()
+	_ui_root = root
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 
-	# Top bar
-	var top := HBoxContainer.new()
-	top.position = Vector2(12, 10)
-	top.size = Vector2(1256, 52)
-	top.add_theme_constant_override("separation", 12)
-	root.add_child(top)
+	_top_panel = PanelContainer.new()
+	var top_style := ResponsiveUI.panel_style(Color("#241c1ae8"))
+	top_style.set_content_margin_all(8)
+	_top_panel.add_theme_stylebox_override("panel", top_style)
+	root.add_child(_top_panel)
+	_top_row = BoxContainer.new()
+	_top_row.vertical = false
+	_top_row.add_theme_constant_override("separation", 10)
+	_top_panel.add_child(_top_row)
 
-	var back := Button.new()
-	back.text = "Back to Town"
-	back.custom_minimum_size = Vector2(140, 48)
-	back.pressed.connect(func(): Game.go_to("hub"))
-	top.add_child(back)
+	_back_btn = Button.new()
+	_back_btn.text = "Back to Town"
+	_back_btn.set_meta("no_wrap", true)
+	_back_btn.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_back_btn.custom_minimum_size = Vector2(130, 64)
+	_back_btn.pressed.connect(func(): Game.go_to("hub"))
+	_top_row.add_child(_back_btn)
 
 	_hud_lbl = Label.new()
 	_hud_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hud_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hud_lbl.add_theme_font_size_override("font_size", 20)
-	top.add_child(_hud_lbl)
+	_top_row.add_child(_hud_lbl)
 
-	var cam_btn := Button.new()
-	cam_btn.name = "CameraBtn"
-	cam_btn.text = "Cam (C)"
-	cam_btn.custom_minimum_size = Vector2(110, 64)
-	cam_btn.pressed.connect(toggle_camera)
-	top.add_child(cam_btn)
+	_cam_btn = Button.new()
+	_cam_btn.name = "CameraBtn"
+	_cam_btn.text = "Cam (C)"
+	_cam_btn.custom_minimum_size = Vector2(100, 64)
+	_cam_btn.pressed.connect(toggle_camera)
+	_top_row.add_child(_cam_btn)
 
-	# Christmas tree on left
+	# Christmas tree
 	_tree = ChristmasTree.new()
-	_tree.position = Vector2(20, 90)
+	_tree.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_tree)
+	var bulbs := get_node_or_null("StartingLights/AnimatedBulbs")
+	if bulbs != null:
+		for bulb in bulbs.get_children():
+			if bulb is MeshInstance3D:
+				_tree.world_bulbs.append(bulb)
+		_tree._update_visuals()
 
-	# Tachometer + Shift light at bottom centre
+	# Tachometer + shift light
+	_dash_panel = PanelContainer.new()
+	_dash_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ds := ResponsiveUI.panel_style(Color("#241c1ae8"))
+	ds.set_content_margin_all(8)
+	_dash_panel.add_theme_stylebox_override("panel", ds)
+	root.add_child(_dash_panel)
 	var dash := VBoxContainer.new()
-	dash.position = Vector2(360, 560)
-	dash.size = Vector2(560, 140)
+	dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dash.add_theme_constant_override("separation", 6)
-	root.add_child(dash)
+	_dash_panel.add_child(dash)
 
 	_shift_light_lbl = Label.new()
 	_shift_light_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -181,7 +151,8 @@ func _build_ui() -> void:
 	_tach_bar = ProgressBar.new()
 	_tach_bar.min_value = 0.0
 	_tach_bar.max_value = 6500.0
-	_tach_bar.custom_minimum_size = Vector2(540, 32)
+	_tach_bar.show_percentage = false
+	_tach_bar.custom_minimum_size = Vector2(100, 24)
 	dash.add_child(_tach_bar)
 
 	_msg_lbl = Label.new()
@@ -190,31 +161,45 @@ func _build_ui() -> void:
 	_msg_lbl.add_theme_color_override("font_color", Color("#ffd166"))
 	dash.add_child(_msg_lbl)
 
-	# Touch controls: Throttle (bottom-right), Shift & Launch (bottom-left)
+	# Touch controls
 	var throttle_btn := Button.new()
+	_throttle_btn = throttle_btn
 	throttle_btn.name = "ThrottleBtn"
 	throttle_btn.text = "HOLD GAS\n(Space / W)"
-	throttle_btn.custom_minimum_size = Vector2(180, 100)
-	throttle_btn.position = Vector2(1080, 596)
+	throttle_btn.custom_minimum_size = Vector2(100, 88)
 	throttle_btn.button_down.connect(func(): set_throttle(true))
 	throttle_btn.button_up.connect(func(): set_throttle(false))
 	root.add_child(throttle_btn)
 
 	var shift_btn := Button.new()
+	_shift_btn = shift_btn
 	shift_btn.name = "ShiftBtn"
 	shift_btn.text = "SHIFT\n(Shift / E)"
-	shift_btn.custom_minimum_size = Vector2(160, 100)
-	shift_btn.position = Vector2(20, 596)
+	shift_btn.custom_minimum_size = Vector2(90, 88)
 	shift_btn.pressed.connect(trigger_shift)
 	root.add_child(shift_btn)
 
 	_launch_btn = Button.new()
 	_launch_btn.name = "LaunchBtn"
 	_launch_btn.text = "LAUNCH\n(On Green)"
-	_launch_btn.custom_minimum_size = Vector2(150, 100)
-	_launch_btn.position = Vector2(192, 596)
+	_launch_btn.custom_minimum_size = Vector2(90, 88)
 	_launch_btn.pressed.connect(trigger_launch)
 	root.add_child(_launch_btn)
+
+	var colours := {throttle_btn: Color("#b94d27"), shift_btn: Color("#286b67"), _launch_btn: Color("#337746")}
+	for btn in colours:
+		var col: Color = colours[btn]
+		for state_name in ["normal", "hover", "pressed"]:
+			var st := StyleBoxFlat.new()
+			st.bg_color = col.lightened(0.18) if state_name == "pressed" else (col.lightened(0.08) if state_name == "hover" else col)
+			st.set_corner_radius_all(14)
+			st.set_border_width_all(2)
+			st.border_color = col.lightened(0.35)
+			st.content_margin_left = 4
+			st.content_margin_right = 4
+			st.content_margin_top = 6
+			st.content_margin_bottom = 6
+			(btn as Button).add_theme_stylebox_override(state_name, st)
 
 	# Overlays: Rival Select & Timeslip
 	var center := CenterContainer.new()
@@ -232,6 +217,116 @@ func _build_ui() -> void:
 	_timeslip.race_again_requested.connect(_show_select)
 	_timeslip.back_requested.connect(func(): Game.go_to("hub"))
 	center.add_child(_timeslip)
+	get_viewport().size_changed.connect(_layout_ui)
+	_layout_ui()
+	_layout_ui.call_deferred()
+
+var _layout_queued: bool = false
+
+func _queue_layout() -> void:
+	if not _layout_queued:
+		_layout_queued = true
+		_run_queued_layout.call_deferred()
+
+func _run_queued_layout() -> void:
+	_layout_queued = false
+	_layout_ui()
+
+func _layout_ui() -> void:
+	if _ui_root == null or not is_inside_tree():
+		return
+	var s := get_viewport().get_visible_rect().size
+	var narrow := s.x < 760.0
+	var m := 8.0 if narrow else 12.0
+
+	if _buttons_row == null:
+		var wrapper := VBoxContainer.new()
+		wrapper.name = "Layout"
+		wrapper.add_theme_constant_override("separation", 6)
+		_top_panel.remove_child(_top_row)
+		_top_panel.add_child(wrapper)
+		_buttons_row = HBoxContainer.new()
+		_buttons_row.name = "PhoneButtons"
+		_buttons_row.add_theme_constant_override("separation", 8)
+		wrapper.add_child(_buttons_row)
+		wrapper.add_child(_top_row)
+	var top_wrapper := _top_panel.get_child(0) as VBoxContainer
+	if narrow:
+		_reparent(_back_btn, _buttons_row)
+		_reparent(_cam_btn, _buttons_row)
+		_reparent(_hud_lbl, top_wrapper)
+		_buttons_row.visible = true
+		_back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_cam_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		_reparent(_back_btn, _top_row)
+		_reparent(_hud_lbl, _top_row)
+		_reparent(_cam_btn, _top_row)
+		var order := [_back_btn, _hud_lbl, _cam_btn]
+		for i in range(order.size()):
+			if (order[i] as Node).get_index() != i:
+				_top_row.move_child(order[i], i)
+		_buttons_row.visible = false
+		_back_btn.size_flags_horizontal = Control.SIZE_FILL
+		_cam_btn.size_flags_horizontal = Control.SIZE_FILL
+
+	_top_row.visible = not narrow
+	_top_panel.position = Vector2(m, m)
+	if absf(_top_panel.size.x - (s.x - 2.0 * m)) > 0.5:
+		_top_panel.size = Vector2(s.x - 2.0 * m, _top_panel.size.y)
+	_top_panel.reset_size()
+	_top_panel.size.x = s.x - 2.0 * m
+	var top_end := m + _top_panel.get_combined_minimum_size().y
+
+	var overlay := _phase == "select" or _phase == "finished"
+	_tree.set_horizontal(narrow or s.y < 500.0)
+	_tree.position = Vector2(m, top_end + 8.0)
+	_tree.visible = not overlay or not narrow
+	if overlay and s.y < 500.0:
+		_tree.visible = false
+
+	var controls_h := 88.0 if s.y >= 500.0 else 72.0
+	var cy := s.y - m - controls_h
+	if narrow:
+		var cw := (s.x - m * 2.0 - 16.0) / 3.0
+		ResponsiveUI.place(_shift_btn, m, cy, cw, controls_h)
+		ResponsiveUI.place(_launch_btn, m + cw + 8.0, cy, cw, controls_h)
+		ResponsiveUI.place(_throttle_btn, m + (cw + 8.0) * 2.0, cy, cw, controls_h)
+	else:
+		var sw := 160.0
+		ResponsiveUI.place(_shift_btn, m, cy, sw, controls_h)
+		ResponsiveUI.place(_launch_btn, m + sw + 10.0, cy, sw, controls_h)
+		ResponsiveUI.place(_throttle_btn, s.x - m - 200.0, cy, 200.0, controls_h)
+
+	var show_controls := not overlay
+	_shift_btn.visible = show_controls or not narrow
+	_launch_btn.visible = show_controls or not narrow
+	_throttle_btn.visible = show_controls or not narrow
+
+	var dw := s.x - m * 2.0 if narrow else minf(760.0, s.x - m * 2.0)
+	var short_landscape := not narrow and s.y < 500.0
+	if short_landscape:
+		dw = s.x - 230.0 - m
+	_dash_panel.reset_size()
+	var dh := _dash_panel.get_combined_minimum_size().y
+	_dash_panel.size = Vector2(dw, dh)
+	if short_landscape:
+		_dash_panel.position = Vector2(230.0, top_end + 6.0)
+	else:
+		_dash_panel.position = Vector2((s.x - dw) * 0.5, cy - dh - 8.0)
+	_dash_panel.visible = show_controls or not narrow
+	if overlay and not narrow and s.y < 500.0:
+		_dash_panel.visible = false
+
+	if _cam != null:
+		_cam.portrait = s.y > s.x
+		if _player_visual != null:
+			_cam.update_for_car(_player_visual)
+
+func _reparent(c: Control, p: Node) -> void:
+	if c.get_parent() != p:
+		c.get_parent().remove_child(c)
+		p.add_child(c)
 
 func _show_select() -> void:
 	_phase = "select"
@@ -377,19 +472,35 @@ func finish_run_with_result(player_res: RunResult) -> void:
 	_timeslip.show_timeslip(player_res, outcome)
 	_timeslip.visible = true
 
+var _layout_signature: Vector4 = Vector4.ZERO
+
 func _process(delta: float) -> void:
+	if _top_panel != null and _dash_panel != null:
+		var sig := Vector4(_top_panel.get_combined_minimum_size().y, _dash_panel.get_combined_minimum_size().y, get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y)
+		if sig != _layout_signature:
+			_layout_signature = sig
+			_queue_layout()
+	if _layout_phase != _phase:
+		_layout_phase = _phase
+		_layout_ui()
 	if _phase == "staging" or _phase == "racing":
 		advance_sim(delta)
 	_update_hud()
 
 func _update_hud() -> void:
+	_msg_lbl.visible = last_message != ""
 	if sim == null:
 		_hud_lbl.text = "DRAG STRIP — Select Test Pass or a Stock-Class Rival"
 		return
 	var kmh := sim.speed_mps() * 3.6
-	_hud_lbl.text = "Gear: %d  |  RPM: %d  |  Speed: %.0f km/h  |  Dist: %.0f / 402 m" % [
-		sim.gear(), int(round(sim.rpm())), kmh, sim.distance_m()
-	]
+	if ResponsiveUI.is_narrow(self):
+		_hud_lbl.text = "Gear %d  |  %d RPM\n%.0f km/h  |  %.0f / 402 m" % [
+			sim.gear(), int(round(sim.rpm())), kmh, sim.distance_m()
+		]
+	else:
+		_hud_lbl.text = "Gear: %d  |  RPM: %d  |  Speed: %.0f km/h  |  Dist: %.0f / 402 m" % [
+			sim.gear(), int(round(sim.rpm())), kmh, sim.distance_m()
+		]
 	_tach_bar.value = sim.rpm()
 	if _phase == "staging":
 		if _tree.is_green:
@@ -406,4 +517,5 @@ func _update_hud() -> void:
 		else:
 			_shift_light_lbl.text = "FULL THROTTLE! Gear %d" % sim.gear()
 			_shift_light_lbl.add_theme_color_override("font_color", Color("#ffffff"))
+	_msg_lbl.visible = last_message != ""
 	_msg_lbl.text = last_message

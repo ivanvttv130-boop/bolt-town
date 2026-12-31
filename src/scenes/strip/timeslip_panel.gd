@@ -8,7 +8,7 @@ var _label: Label
 var _summary: String = ""
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(440, 320)
+	custom_minimum_size = Vector2(300, 0)
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color("#f7f1e3")
 	st.border_color = Color("#2c3e50")
@@ -17,13 +17,11 @@ func _ready() -> void:
 	st.set_content_margin_all(18)
 	add_theme_stylebox_override("panel", st)
 
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	add_child(v)
+	var v := ResponsiveUI.dialog_box(self, 560.0)
 
 	var title := Label.new()
 	title.text = "BOLT TOWN DRAGWAY — TIMESLIP"
-	title.add_theme_font_size_override("font_size", 20)
+	ResponsiveUI.title(title, 36)
 	title.add_theme_color_override("font_color", Color("#1e272e"))
 	v.add_child(title)
 
@@ -33,20 +31,20 @@ func _ready() -> void:
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_label)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	v.add_child(row)
+	var row := ResponsiveUI.responsive_row(v, 12, 340.0)
 
 	var again := Button.new()
 	again.text = "Run Again"
-	again.custom_minimum_size = Vector2(150, 48)
+	again.custom_minimum_size = Vector2(120, 64)
 	again.pressed.connect(func(): race_again_requested.emit())
+	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(again)
 
 	var back := Button.new()
 	back.text = "Back to Town"
-	back.custom_minimum_size = Vector2(150, 48)
+	back.custom_minimum_size = Vector2(120, 64)
 	back.pressed.connect(func(): back_requested.emit())
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(back)
 
 func show_timeslip(r: RunResult, outcome: Dictionary) -> void:

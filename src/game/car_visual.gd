@@ -20,14 +20,27 @@ static func load_car(p_car_id: String, catalog: PartCatalog) -> CarVisual:
 			var inst: Node = (packed as PackedScene).instantiate()
 			if inst is Node3D:
 				raw_root = inst
+			elif inst != null:
+				inst.free()
+	# Support a GLB that has not been imported yet when running from the project.
+	if raw_root == null and FileAccess.file_exists(glb_path):
+		var doc := GLTFDocument.new()
+		var gltf_state := GLTFState.new()
+		if doc.append_from_file(glb_path, gltf_state) == OK:
+			var generated := doc.generate_scene(gltf_state)
+			if generated is Node3D:
+				raw_root = generated
+			elif generated != null:
+				generated.free()
 	if raw_root == null:
 		raw_root = PlaceholderCarBuilder.build(p_car_id, catalog)
-	var cv := from_node(raw_root, catalog)
+	var cv := from_node(raw_root, catalog, p_car_id)
 	cv.car_id = p_car_id
 	return cv
 
-static func from_node(root: Node3D, catalog: PartCatalog) -> CarVisual:
+static func from_node(root: Node3D, catalog: PartCatalog, p_car_id: String = "") -> CarVisual:
 	var cv := CarVisual.new()
+	cv.car_id = p_car_id
 	cv._root = root
 	cv.add_child(root)
 	cv._index_and_validate(catalog)
@@ -243,13 +256,28 @@ func set_hint_highlight(slot: String, bolt_index: int, conn_id: String) -> void:
 		mat.emission = Color("#ffe047")
 		mat.emission_energy_multiplier = 2.0
 
+func _is_body_paint(m: Material) -> bool:
+	if not (m is BaseMaterial3D):
+		return false
+	var n := m.resource_name.to_lower()
+	return n == "body_paint" or n.begins_with("body_paint.") or n.begins_with("body_paint_")
+
 func set_body_colour(c: Color) -> void:
 	var all_nodes: Array[Node] = []
 	_collect_all(_root, all_nodes)
 	for n in all_nodes:
 		if n is MeshInstance3D:
 			var mi: MeshInstance3D = n
-			if mi.material_override is StandardMaterial3D and mi.material_override.resource_name == "body_paint":
-				var dup: StandardMaterial3D = mi.material_override.duplicate()
-				dup.albedo_color = c
-				mi.material_override = dup
+			if mi.material_override != null:
+				if _is_body_paint(mi.material_override):
+					var dup := mi.material_override.duplicate() as BaseMaterial3D
+					dup.albedo_color = c
+					mi.material_override = dup
+			elif mi.mesh != null:
+				# Imported glTF models store their materials on mesh surfaces.
+				for surface in range(mi.mesh.get_surface_count()):
+					var active := mi.get_active_material(surface)
+					if _is_body_paint(active):
+						var dup := active.duplicate() as BaseMaterial3D
+						dup.albedo_color = c
+						mi.set_surface_override_material(surface, dup)
